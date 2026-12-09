@@ -1,0 +1,109 @@
+easyblock = 'CmdCp'
+
+name = 'VarDictJava'
+version = '1.8.4'
+versionsuffix = '-Java-%(javaver)s'
+
+homepage = 'https://github.com/joachimwolff/VarDictJava'
+description = """VarDictJava is a variant discovery program written in Java and Perl.
+ It is a Java port of VarDict variant caller."""
+
+toolchain = {'name': 'gfbf', 'version': '2026.1'}
+
+github_account = 'joachimwolff'
+source_urls = [GITHUB_SOURCE]
+
+# The tag archive omits the VarDict submodule that supplies the R and Perl scripts.
+local_vardict_commit = '009e017d90b25e497ddd50645dc4fa27c484a193'
+local_vardict_archive = f'VarDict-{local_vardict_commit}.tar.gz'
+
+local_maven_url = 'https://repo.maven.apache.org/maven2'
+local_copy_jar = 'mkdir -p %(builddir)s/java-deps && cp %s %(builddir)s/java-deps/'
+
+sources = [
+    {'download_filename': 'v%(version)s.tar.gz', 'filename': SOURCE_TAR_GZ},
+    {
+        'download_filename': f'{local_vardict_commit}.tar.gz',
+        'filename': local_vardict_archive,
+        'source_urls': ['https://github.com/AstraZeneca-NGS/VarDict/archive'],
+        'extract_cmd': 'tar -xzf %s --strip-components=1 -C %(builddir)s/%(name)s-%(version)s/VarDict',
+    },
+    # Gradle resolves the pinned Maven JARs from a local directory in offline mode.
+    {
+        'filename': 'commons-cli-1.2.jar',
+        'source_urls': [f'{local_maven_url}/commons-cli/commons-cli/1.2'],
+        'extract_cmd': local_copy_jar,
+    },
+    {
+        'filename': 'commons-math3-3.6.1.jar',
+        'source_urls': [f'{local_maven_url}/org/apache/commons/commons-math3/3.6.1'],
+        'extract_cmd': local_copy_jar,
+    },
+    {
+        'filename': 'jregex-1.2_01.jar',
+        'source_urls': [f'{local_maven_url}/com/edropple/jregex/jregex/1.2_01'],
+        'extract_cmd': local_copy_jar,
+    },
+    {
+        'filename': 'htsjdk-2.21.1.jar',
+        'source_urls': [f'{local_maven_url}/com/github/samtools/htsjdk/2.21.1'],
+        'extract_cmd': local_copy_jar,
+    },
+]
+patches = [{'name': '%(name)s-%(version)s-fix-gradle8.patch', 'opts': '--ignore-whitespace'}]
+checksums = [
+    {'VarDictJava-1.8.4.tar.gz': 'f9872be160b849657592ca23ac693bc8dca56f4e6d895308102dab841f9f4015'},
+    {local_vardict_archive: 'a129e64224f8e2ddfbab89c328719232407cc20cbcf949dd145dd48a7f555d52'},
+    {'commons-cli-1.2.jar': 'e7cd8951956d349b568b7ccfd4f5b2529a8c113e67c32b028f52ffda371259d9'},
+    {'commons-math3-3.6.1.jar': '1e56d7b058d28b65abd256b8458e3885b674c1d588fa43cd7d1cbb9c7ef2b308'},
+    {'jregex-1.2_01.jar': 'fb66a55aecf33337dab0f23ad3821ed2b70aea41c5bd1415059344dccfbbb25a'},
+    {'htsjdk-2.21.1.jar': 'b11093b94452445a9b0c4212a18fe424632376cff3e4f25fe3afb06226e0eed3'},
+    {'VarDictJava-1.8.4-fix-gradle8.patch': '9db88d18cae86f7b99fe5b69a55545968d2852067342aeb544992df650931a44'},
+]
+
+builddependencies = [('Gradle', '8.14.3', versionsuffix, SYSTEM)]
+dependencies = [
+    ('Java', '21', '', SYSTEM),
+    ('Perl', '5.42.0'),
+    ('R', '4.6.1'),
+]
+
+local_gradle_cmd = (
+    'gradle --offline --no-daemon --max-workers=%(parallel)s '
+    '-g "%(builddir)s/gradle_home" '
+    '-PlocalJarDir="%(builddir)s/java-deps" installDist'
+)
+# CmdCp runs a command for each source. Only the VarDictJava archive triggers the build.
+cmds_map = [
+    (r'VarDictJava-.*\.tar\.gz', local_gradle_cmd),
+    ('.*', 'true'),
+]
+files_to_copy = [
+    'build/install/VarDict/bin',
+    'build/install/VarDict/lib',
+    'LICENSE',
+]
+
+fix_perl_shebang_for = ['bin/var2vcf_paired.pl', 'bin/var2vcf_valid.pl']
+
+sanity_check_paths = {
+    'files': [
+        'bin/VarDict',
+        'bin/testsomatic.R',
+        'bin/teststrandbias.R',
+        'bin/var2vcf_paired.pl',
+        'bin/var2vcf_valid.pl',
+        'lib/VarDict-%(version)s.jar',
+    ],
+    'dirs': [],
+}
+
+sanity_check_commands = [
+    "VarDict -H | grep -F -- '--chunk'",
+    'testsomatic.R < /dev/null',
+    'teststrandbias.R < /dev/null',
+    'perl -c %(installdir)s/bin/var2vcf_paired.pl',
+    'perl -c %(installdir)s/bin/var2vcf_valid.pl',
+]
+
+moduleclass = 'bio'
