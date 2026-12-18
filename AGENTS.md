@@ -358,6 +358,27 @@ modextrapaths = {'PERL5LIB': 'lib/perl5/site_perl/%(perlver)s/'}
 - Do not patch compiler warnings unless they are promoted to errors or otherwise stop the build. Start with the first
   actionable error.
 
+### HipSTR and bundled HTSlib
+
+- Check for private API use before replacing a bundled library. HipSTR 0.7 reads and modifies CRAM iterator state
+  in `src/bam_io.cpp` through fields that HTSlib 1.23.1 hides. Keep the bundled HTSlib 1.9 unless the reader is
+  ported to public APIs and tested with indexed BAM and CRAM files, including overlapping regions.
+- Check which implementation provides `libz` when diagnosing BGZF failures. On GCC 15.2.0, the `zlib/2.3.2`
+  module provides zlib-ng in compatibility mode. Its `compressBound(65280)` returns 73449, above the 65536-byte
+  BGZF limit. HTSlib 1.9 asserts on this bound even when opening a file for reading.
+- Use the [HTSlib backport](easybuild/easyconfigs/h/HipSTR/HipSTR-0.7-fix-htslib-zlib-ng.patch) from
+  [upstream PR #1258](https://github.com/samtools/htslib/pull/1258). Simply disabling assertions leaves the write
+  failure unresolved. When the output buffer fills, the fix releases the deflate stream and writes a stored block.
+- Keep `MakeCp` overrides minimal. The [GCC 15.2.0 recipe](easybuild/easyconfigs/h/HipSTR/HipSTR-0.7-GCC-15.2.0.eb)
+  preserves `$CXXFLAGS` and adds `-include cstdint` for `uint32_t` in `region.h` and `-pthread` for linking HTSlib.
+  The default C and C++ standards work. Build only `HipSTR`, `DenovoFinder` and `test/read_vcf_alleles_test`.
+- Keep the VCF read test in `test_cmd`. Both `--version` checks pass even with the BGZF failure. Strip the `chr`
+  prefix from a temporary copy of the test BED to match the VCF. The reader can exit successfully on missed
+  regions, so compare the number of `Position=` lines on stderr with the BED row count (19 in HipSTR 0.7).
+- When changing the BGZF fix or compression library, also round-trip incompressible data through the bundled
+  `bgzip` at level 1. Confirm the stored-block fallback runs, each block fits in 65536 bytes, and decompression
+  reproduces the input byte for byte.
+
 ## Keep API compatibility in view
 
 - A matching Python version does not guarantee application compatibility.
