@@ -10,7 +10,10 @@ ML Collections is a library of Python Collections designed for ML use cases.
 
 toolchain = {'name': 'foss', 'version': '2026.1'}
 
-builddependencies = [('hatchling', '1.29.0')]
+builddependencies = [
+    ('hatchling', '1.29.0'),
+]
+
 dependencies = [
     ('Python', '3.14.2'),
     ('SciPy-bundle', '2026.05'),
