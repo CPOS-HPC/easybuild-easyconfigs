@@ -23,9 +23,8 @@ dependencies = [
     ('zlib', '2.3.2'),
 ]
 
-# Cephes uses pre-C23 function declarations, and region.h needs <cstdint>.
-buildopts = 'CFLAGS="$CFLAGS -std=gnu17" '
-buildopts += 'CXXFLAGS="$CXXFLAGS -std=c++11 -include cstdint -D__STDC_LIMIT_MACROS -D_FILE_OFFSET_BITS=64 -pthread" '
+# region.h uses uint32_t without including <cstdint>.
+buildopts = 'CXXFLAGS="$CXXFLAGS -include cstdint -pthread" '
 buildopts += 'HipSTR DenovoFinder test/read_vcf_alleles_test'
 
 # The test VCF uses "1" for the chromosome while the BED file uses "chr1".
