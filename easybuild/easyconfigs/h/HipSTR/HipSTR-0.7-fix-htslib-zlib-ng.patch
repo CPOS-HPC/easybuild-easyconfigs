@@ -1,0 +1,52 @@
+Backport the zlib-ng BGZF fix to HipSTR's bundled HTSlib 1.9.
+Use a stored DEFLATE block if compressed data fills the BGZF buffer.
+Adapted from https://github.com/samtools/htslib/pull/1258
+Author: Emik Lin (HKUMed CPOS)
+
+--- a/lib/htslib/bgzf.c
++++ b/lib/htslib/bgzf.c
+@@ -302,7 +302,6 @@
+ BGZF *bgzf_open(const char *path, const char *mode)
+ {
+     BGZF *fp = 0;
+-    assert(compressBound(BGZF_BLOCK_SIZE) < BGZF_MAX_BLOCK_SIZE);
+     if (strchr(mode, 'r')) {
+         hFILE *fpr;
+         if ((fpr = hopen(path, mode)) == 0) return 0;
+@@ -325,7 +324,6 @@
+ BGZF *bgzf_dopen(int fd, const char *mode)
+ {
+     BGZF *fp = 0;
+-    assert(compressBound(BGZF_BLOCK_SIZE) < BGZF_MAX_BLOCK_SIZE);
+     if (strchr(mode, 'r')) {
+         hFILE *fpr;
+         if ((fpr = hdopen(fd, mode)) == 0) return 0;
+@@ -348,7 +346,6 @@
+ BGZF *bgzf_hopen(hFILE *hfp, const char *mode)
+ {
+     BGZF *fp = NULL;
+-    assert(compressBound(BGZF_BLOCK_SIZE) < BGZF_MAX_BLOCK_SIZE);
+     if (strchr(mode, 'r')) {
+         fp = bgzf_read_init(hfp);
+         if (fp == NULL) return NULL;
+@@ -430,4 +427,5 @@
+     if (level == 0) {
++    uncomp:
+         // Uncompressed data
+         if (*dlen < slen+5 + BLOCK_HEADER_LENGTH + BLOCK_FOOTER_LENGTH) return -1;
+         dst[BLOCK_HEADER_LENGTH] = 1; // BFINAL=1, BTYPE=00; see RFC1951
+@@ -451,7 +449,13 @@
+-        if ((ret = deflate(&zs, Z_FINISH)) != Z_STREAM_END) {
++        ret = deflate(&zs, Z_FINISH);
++        if ((ret == Z_OK || ret == Z_STREAM_END) && zs.avail_out == 0) {
++            deflateEnd(&zs);
++            goto uncomp;
++        }
++        if (ret != Z_STREAM_END) {
+             hts_log_error("Deflate operation failed: %s", bgzf_zerr(ret, ret == Z_DATA_ERROR ? &zs : NULL));
++            deflateEnd(&zs);
+             return -1;
+         }
+         if ((ret = deflateEnd(&zs)) != Z_OK) {
+             hts_log_error("Call to deflateEnd failed: %s", bgzf_zerr(ret, NULL));
+             return -1;

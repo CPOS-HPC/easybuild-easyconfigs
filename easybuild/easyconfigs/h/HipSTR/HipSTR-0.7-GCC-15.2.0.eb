@@ -1,0 +1,47 @@
+easyblock = 'MakeCp'
+
+name = 'HipSTR'
+version = '0.7'
+
+homepage = 'https://github.com/tfwillems/HipSTR'
+description = "Genotype and phase short tandem repeats using Illumina whole-genome sequencing data"
+
+toolchain = {'name': 'GCC', 'version': '15.2.0'}
+
+source_urls = ['https://github.com/tfwillems/%(name)s/archive/refs/tags']
+sources = [{'filename': SOURCE_TAR_GZ, 'download_filename': V_VERSION_TAR_GZ}]
+patches = ['%(name)s-%(version)s-fix-htslib-zlib-ng.patch']
+checksums = [
+    {'HipSTR-0.7.tar.gz': 'f44b6d09e9eb92c0798c1c5e36432f2255b7c13eee90295ba2a455df309e3bf3'},
+    {'HipSTR-0.7-fix-htslib-zlib-ng.patch': '4848f9271577cb7b18d966d5610378bb4178a8c742935620a1705d57424456bf'},
+]
+
+# HipSTR accesses private CRAM structures in the bundled HTSlib.
+dependencies = [
+    ('bzip2', '1.0.8'),
+    ('XZ', '5.8.2'),
+    ('zlib', '2.3.2'),
+]
+
+# Cephes uses pre-C23 function declarations, and region.h needs <cstdint>.
+buildopts = 'CFLAGS="$CFLAGS -std=gnu17" '
+buildopts += 'CXXFLAGS="$CXXFLAGS -std=c++11 -include cstdint -D__STDC_LIMIT_MACROS -D_FILE_OFFSET_BITS=64 -pthread" '
+buildopts += 'HipSTR DenovoFinder test/read_vcf_alleles_test'
+
+# The test VCF uses "1" for the chromosome while the BED file uses "chr1".
+test_cmd = "cd test && sed 's/^chr//' input/chr1_regions.bed > regions.bed && "
+test_cmd += './read_vcf_alleles_test regions.bed input/1kg.chr1.imputed.vcf.gz 2> alleles.log && '
+test_cmd += 'test "$(grep -c ^Position= alleles.log)" -eq "$(wc -l < regions.bed)"'
+
+files_to_copy = [
+    (['HipSTR', 'DenovoFinder'], 'bin'),
+]
+
+sanity_check_paths = {
+    'files': ['bin/HipSTR', 'bin/DenovoFinder'],
+    'dirs': [],
+}
+
+sanity_check_commands = ['HipSTR --version', 'DenovoFinder --version']
+
+moduleclass = 'bio'
