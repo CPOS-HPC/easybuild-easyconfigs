@@ -1,0 +1,43 @@
+easyblock = 'Tarball'
+
+name = 'VarDict'
+version = '1.8.2'
+
+homepage = 'https://github.com/AstraZeneca-NGS/VarDict'
+description = """VarDict is an ultra sensitive variant caller for both single and paired sample
+ variant calling from BAM files."""
+
+toolchain = {'name': 'gfbf', 'version': '2026.1'}
+
+github_account = 'AstraZeneca-NGS'
+source_urls = [GITHUB_SOURCE]
+sources = [{'download_filename': 'v%(version)s.tar.gz', 'filename': SOURCE_TAR_GZ}]
+checksums = ['0b26f0e89f79692858e232ef4fc904770c9e46cba58dcd6513a3fc624f4f7dde']
+
+dependencies = [
+    ('Perl', '5.42.0'),
+    ('R', '4.6.1'),
+    ('SAMtools', '1.23.1'),
+]
+
+local_scripts = ['vardict', 'vardict.pl', 'testsomatic.R', 'teststrandbias.R', 'var2vcf_paired.pl', 'var2vcf_valid.pl']
+
+keepsymlinks = True
+postinstallcmds = ['cd %(installdir)s && mkdir -p bin && mv ' + ' '.join(local_scripts) + ' bin/']
+
+fix_perl_shebang_for = ['bin/vardict.pl', 'bin/var2vcf_paired.pl', 'bin/var2vcf_valid.pl']
+
+sanity_check_paths = {
+    'files': [f'bin/{script}' for script in local_scripts],
+    'dirs': [],
+}
+
+sanity_check_commands = [
+    "vardict -H 2>&1 | grep -F 'Version: %(version)s'",
+    'testsomatic.R < /dev/null',
+    'teststrandbias.R < /dev/null',
+    'perl -c %(installdir)s/bin/var2vcf_paired.pl',
+    'perl -c %(installdir)s/bin/var2vcf_valid.pl',
+]
+
+moduleclass = 'bio'
