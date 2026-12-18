@@ -55,8 +55,20 @@ checksums = [
 
 ### 3. Choose the dependency layer and toolchain
 
-- Use `GCCcore` for compiler-independent or lightly compiled libraries that fit the core stack.
-- Use `GCC` for compiled software needing the full compiler but no MPI or BLAS/LAPACK stack.
+- Start with the highest [toolchain level](https://docs.easybuild.io/common-toolchains/) required by the
+  dependencies. If they all fit at `GCCcore`, consider cross-toolchain reuse and sensitivity to compiler choice.
+- Prefer `GCCcore` for libraries and utilities that can be shared across compiler families and whose performance
+  is unlikely to depend on compiler choice. See the
+  [GTKWave review](https://github.com/easybuilders/easybuild-easyconfigs/pull/23020#discussion_r2132810251).
+- Prefer `GCC` for performance-sensitive software where builds with other compilers may be useful. Keep software
+  that relies on compiler-specific Fortran modules or OpenMP runtimes at the compiler level or higher to avoid
+  mixing incompatible modules or runtimes. See the
+  [bwa-mem3 review](https://github.com/easybuilders/easybuild-easyconfigs/pull/26761#discussion_r4346385178).
+- At the same version, `GCCcore` and `GCC` use the same GNU compilers. To assess sensitivity to compiler choice,
+  benchmark different compiler families, as discussed in the
+  [IDBA-UD review](https://github.com/easybuilders/easybuild-easyconfigs/pull/9157#discussion_r342954219).
+- For compiled `GCCcore` recipes, add the matching `binutils` to `builddependencies` unless `binutils` or `GCC`
+  is already a direct dependency. The `GCC` toolchain includes `binutils`.
 - Use `gfbf` for BLAS/LAPACK-linked scientific software without MPI.
 - Use `foss` when MPI or the complete scientific stack is required.
 - In a `SYSTEM` easyconfig, use a two-field dependency tuple when no version suffix or toolchain override is needed,
@@ -360,6 +372,9 @@ modextrapaths = {'PERL5LIB': 'lib/perl5/site_perl/%(perlver)s/'}
 
 ### HipSTR and bundled HTSlib
 
+- Use `GCC` for HipSTR 0.7 even though its external dependencies all use `GCCcore`. This leaves room to compare
+  compiler optimizations for whole-genome STR genotyping and haplotype alignment.
+  The `-pthread` flag enables POSIX threads and does not imply an OpenMP dependency.
 - Check for private API use before replacing a bundled library. HipSTR 0.7 reads and modifies CRAM iterator state
   in `src/bam_io.cpp` through fields that HTSlib 1.23.1 hides. Keep the bundled HTSlib 1.9 unless the reader is
   ported to public APIs and tested with indexed BAM and CRAM files, including overlapping regions.
